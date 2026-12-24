@@ -2,59 +2,120 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Uni Sicher 3 | Vocabulary</title>
-<style>
+<title>Uni Sicher 3</title><style>
 *{box-sizing:border-box}
+
 body{
 margin:0;
 font-family:Arial,sans-serif;
 background:#f5f3ef;
 color:#292929;
 }
+
 header{
 background:#263b35;
 color:white;
 padding:28px 20px;
 text-align:center;
 }
+
 header h1{margin:0;font-size:27px}
 header p{color:#d8e4dc}
+
 .container{max-width:850px;margin:25px auto;padding:15px}
+
 .stats{
-display:flex;gap:12px;flex-wrap:wrap;
+display:flex;
+gap:12px;
+flex-wrap:wrap;
 }
+
 .stat{
-background:white;padding:18px;border-radius:14px;
-flex:1;text-align:center;min-width:100px;
+background:white;
+padding:18px;
+border-radius:14px;
+flex:1;
+text-align:center;
+min-width:100px;
 }
-.stat strong{display:block;font-size:25px;margin-top:8px}
+
+.stat strong{
+display:block;
+font-size:25px;
+margin-top:8px;
+}
+
 nav{
-display:flex;gap:8px;flex-wrap:wrap;margin:25px 0;
+display:flex;
+gap:8px;
+flex-wrap:wrap;
+margin:25px 0;
 }
+
 button{
-border:0;border-radius:10px;padding:13px 18px;
-background:#dce7df;color:#263b35;
-font-size:15px;cursor:pointer;
+border:0;
+border-radius:10px;
+padding:13px 18px;
+background:#dce7df;
+color:#263b35;
+font-size:15px;
+cursor:pointer;
 }
-button.active,button:hover{background:#263b35;color:white}
+
+button.active,button:hover{
+background:#263b35;
+color:white;
+}
+
 .card{
-background:white;padding:30px;border-radius:18px;
-text-align:center;min-height:230px;
+background:white;
+padding:30px;
+border-radius:18px;
+text-align:center;
+min-height:180px;
 box-shadow:0 3px 15px #0000000a;
 }
-.word{font-size:32px;font-weight:bold;direction:ltr}
-.meaning{font-size:21px;margin:20px}
-.hidden{display:none}
-.actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:20px}
-.primary{background:#263b35;color:white}
-input{
-padding:13px;border:1px solid #ddd;border-radius:10px;
-width:100%;margin:10px 0;font-size:16px;
+
+.word{
+font-size:32px;
+font-weight:bold;
+direction:ltr;
 }
-#answer{margin:15px;font-weight:bold}
-</style>
-</head>
-<body><header>
+
+.meaning{
+font-size:21px;
+margin:20px;
+}
+
+.hidden{display:none}
+
+.actions{
+display:flex;
+justify-content:center;
+gap:10px;
+flex-wrap:wrap;
+margin-top:20px;
+}
+
+.primary{
+background:#263b35;
+color:white;
+}
+
+input{
+padding:13px;
+border:1px solid #ddd;
+border-radius:10px;
+width:100%;
+margin:10px 0;
+font-size:16px;
+}
+
+#answer{
+margin:15px;
+font-weight:bold;
+}
+</style></head><body><header>
 <h1>Uni Sicher 3</h1>
 <p>Deutsch Wortschatz lernen und wiederholen</p>
 </header><div class="container"><div class="stats">
@@ -65,28 +126,21 @@ width:100%;margin:10px 0;font-size:16px;
 <button class="active" onclick="showPage('flash',this)">Flashcards</button>
 <button onclick="showPage('quiz',this)">Quiz</button>
 <button onclick="showPage('words',this)">Vocabulary</button>
-</nav><section id="flash">
-<div class="card">
+</nav><section id="flash"><div class="card">
 <div class="word" id="word">Willkommen!</div>
 <div class="meaning hidden" id="meaning"></div>
 <button class="primary" onclick="flip()">Show Meaning</button>
-</div>
-<div class="actions">
+</div><div class="actions">
 <button onclick="previous()">Previous</button>
 <button onclick="markLearned()">I know it ✓</button>
 <button onclick="next()">Next →</button>
-</div>
-</section><section id="quiz" class="hidden">
-<div class="card">
+</div></section><section id="quiz" class="hidden"><div class="card">
 <h3 id="question">Quiz</h3>
 <div id="options"></div>
 <div id="answer"></div>
 <button onclick="nextQuiz()">Next Question</button>
-</div>
-</section><section id="words" class="hidden">
-<input id="search" placeholder="Search vocabulary..." oninput="renderWords()">
-<div id="wordList"></div>
-</section></div><script>
+</div></section><section id="words" class="hidden"><input id="search" placeholder="Search vocabulary..." oninput="renderWords()"><div id="wordList"></div></section></div><script>
+
 const words = [
 {de:"die Hochschule",fa:"دانشگاه"},
 {de:"die Vorlesung",fa:"کلاس سخنرانی"},
@@ -102,22 +156,42 @@ const words = [
 {de:"die Möglichkeit",fa:"امکان، فرصت"}
 ];
 
-let index=0;
-let learned=new Set();
-let quizIndex=0;
+let index = 0;
+
+let learned = new Set(
+JSON.parse(localStorage.getItem("uniLearned") || "[]")
+);
+
+let quizIndex = 0;
+
+function saveProgress(){
+localStorage.setItem(
+"uniLearned",
+JSON.stringify([...learned])
+);
+}
 
 function updateStats(){
+
 document.getElementById("total").textContent=words.length;
+
 document.getElementById("learned").textContent=learned.size;
+
 document.getElementById("progress").textContent=
 Math.round(learned.size/words.length*100)+"%";
+
 }
 
 function render(){
+
 document.getElementById("word").textContent=words[index].de;
+
 document.getElementById("meaning").textContent=words[index].fa;
+
 document.getElementById("meaning").classList.add("hidden");
+
 updateStats();
+
 }
 
 function flip(){
@@ -135,49 +209,89 @@ render();
 }
 
 function markLearned(){
+
 learned.add(index);
+
+saveProgress();
+
 updateStats();
+
 next();
+
 }
 
 function showPage(id,btn){
+
 document.querySelectorAll("section").forEach(s=>s.classList.add("hidden"));
+
 document.getElementById(id).classList.remove("hidden");
+
 document.querySelectorAll("nav button").forEach(b=>b.classList.remove("active"));
+
 btn.classList.add("active");
+
 if(id==="words")renderWords();
+
 if(id==="quiz")nextQuiz();
+
 }
 
 function renderWords(){
+
 let q=document.getElementById("search").value.toLowerCase();
+
 document.getElementById("wordList").innerHTML=
+
 words.filter(w=>w.de.toLowerCase().includes(q)||w.fa.includes(q))
+
 .map(w=>`<div class="card" style="margin:10px 0">
-<div class="word">${w.de}</div><div>${w.fa}</div></div>`).join("");
+
+<div class="word">${w.de}</div>
+
+<div>${w.fa}</div>
+
+</div>`).join("");
+
 }
 
 function nextQuiz(){
+
 quizIndex=Math.floor(Math.random()*words.length);
+
 let correct=words[quizIndex];
+
 let choices=[correct];
+
 while(choices.length<4){
+
 let w=words[Math.floor(Math.random()*words.length)];
+
 if(!choices.includes(w))choices.push(w);
+
 }
+
 choices.sort(()=>Math.random()-.5);
+
 document.getElementById("question").textContent=
 `معنی ${correct.de} چیست؟`;
+
 document.getElementById("answer").textContent="";
+
 document.getElementById("options").innerHTML=
+
 choices.map(w=>`<button style="margin:5px" onclick="checkAnswer(this,'${w.fa}','${correct.fa}')">${w.fa}</button>`).join("");
+
 }
 
 function checkAnswer(btn,selected,correct){
+
 document.getElementById("answer").textContent=
+
 selected===correct?"آفرین! پاسخ درست است ✓":"پاسخ درست: "+correct;
+
 }
 
 render();
+
 </script></body>
 </html>
