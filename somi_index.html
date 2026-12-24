@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#f6f5ef">
+<title>Somi – Deutsch lernen</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f5ef;color:#244638;font-family:Arial,sans-serif}
+header{padding:20px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.logo{font-size:25px;font-weight:bold}.logo span{color:#8ba17e}
+.container{max-width:760px;margin:auto;padding:8px 18px 100px}
+h1{font-size:27px;margin:8px 0}.subtitle,.muted{color:#829087;font-size:14px}
+.card{background:#fff;border-radius:18px;padding:18px;margin:14px 0;box-shadow:0 4px 18px #203d320a}
+input,textarea{width:100%;padding:13px;border:1px solid #dce4da;border-radius:10px;margin:7px 0 12px;font:inherit}
+button{border:0;border-radius:12px;padding:13px 15px;font-size:15px;cursor:pointer;background:#e8eee4;color:#244c3c}
+button:disabled{opacity:.55;cursor:not-allowed}
+.primary{background:#244c3c;color:#fff}.wide{width:100%;margin-top:8px}
+.row{display:flex;gap:9px;flex-wrap:wrap}.row>*{flex:1}
+.hidden{display:none!important}.tabs{display:flex;gap:8px;margin:12px 0}.tabs button{flex:1}
+.tile{border:1px solid #e6ebe3;border-radius:14px;padding:15px;margin:10px 0;background:#fff}
+.word{padding:12px 0;border-bottom:1px solid #edf0eb}.word:last-child{border:0}
+.big{font-size:25px;font-weight:bold;margin:18px 0;text-align:center}
+.meaning{text-align:center;min-height:28px;font-size:18px}
+.progress{height:9px;background:#e8ece6;border-radius:20px;overflow:hidden;margin:12px 0}
+.fill{height:100%;width:0;background:#9db58c}
+nav{position:fixed;bottom:0;left:0;width:100%;background:#fff;display:flex;justify-content:space-around;padding:9px 3px;box-shadow:0 -4px 20px #0000000a}
+nav button{background:transparent;font-size:12px;padding:8px 5px}
+.notice{padding:11px;border-radius:10px;background:#f1f3ee;margin:10px 0;font-size:14px}
+footer{text-align:center;color:#829087;font-size:12px;padding:22px}
+</style>
+</head>
+<body>
+<header><div class="logo">So<span>mi</span></div><button id="accountBtn" class="hidden" onclick="signOut()">Abmelden</button></header>
+<main class="container">
+<section id="authView" class="card">
+  <h1>Willkommen bei Somi</h1>
+  <p class="subtitle">Lerne jeden Tag einen neuen Wortschatz-Tile.</p>
+  <div class="tabs">
+    <button id="loginTab" class="primary" onclick="setAuthMode('login')">Anmelden</button>
+    <button id="signupTab" onclick="setAuthMode('signup')">Registrieren</button>
+  </div>
+  <form id="authForm">
+    <label for="email">E-Mail-Adresse</label><input id="email" type="email" autocomplete="email" required>
+    <label for="password">Passwort</label><input id="password" type="password" autocomplete="current-password" minlength="6" required>
+    <button class="primary wide" id="authSubmit" type="submit">Anmelden</button>
+  </form>
+  <div id="authMessage" class="notice">Melde dich an oder erstelle ein kostenloses Konto.</div>
+</section>
+
+<section id="appView" class="hidden">
+  <section id="dashboard">
+    <p class="muted">WILLKOMMEN BEI SOMI</p><h1 id="hello">Hallo!</h1>
+    <div class="card">
+      <b>DEIN TAGESZIEL</b><div class="big">1 Tile pro Tag</div>
+      <div id="tileProgressText" class="muted">Wähle einen Tile zum Lernen.</div>
+      <div class="progress"><div id="tileProgressBar" class="fill"></div></div>
+    </div>
+    <h2>Deine Lern-Tiles</h2>
+    <div id="tilesList"><div class="notice">Tiles werden geladen …</div></div>
+  </section>
+
+  <section id="studyView" class="hidden">
+    <button onclick="backToTiles()">← Alle Tiles</button>
+    <h1 id="activeTileTitle">Wortschatz</h1><p id="activeTileDescription" class="subtitle"></p>
+    <div class="tabs">
+      <button class="primary" onclick="setStudyMode('cards')">Lernkarten</button>
+      <button onclick="setStudyMode('list')">Wortliste</button>
+      <button onclick="setStudyMode('quiz')">Quiz</button>
+    </div>
+    <div id="cardsMode" class="card">
+      <div id="cardCounter" class="muted"></div><div id="cardGerman" class="big"></div>
+      <div id="cardMeaning" class="meaning">Bedeutung anzeigen</div>
+      <button class="wide" onclick="revealMeaning()">Bedeutung anzeigen</button>
+      <div class="row"><button onclick="nextCard()">Weiter</button><button class="primary" onclick="markLearned()">Gelernt ✓</button></div>
+    </div>
+    <div id="listMode" class="card hidden"><div id="wordsList"></div></div>
+    <div id="quizMode" class="card hidden">
+      <p class="muted">Was bedeutet dieses Wort?</p><div id="quizGerman" class="big"></div>
+      <div id="quizOptions"></div><div id="quizFeedback" class="notice"></div>
+      <button class="wide" onclick="newQuiz()">Nächste Frage</button>
+    </div>
+  </section>
+
+  <section id="adminView" class="hidden">
+    <h1>Admin-Bereich</h1><p class="subtitle">Neue Lern-Tiles und Wörter hinzufügen.</p>
+    <div class="card">
+      <h3>Neuen Tile erstellen</h3>
+      <label>Titel</label><input id="newTileTitle" placeholder="z. B. Wortschatz: Die Schulzeit">
+      <label>Beschreibung</label><input id="newTileDescription" placeholder="Uni Sicher 3">
+      <button class="primary wide" onclick="createTile()">Tile erstellen</button>
+    </div>
+    <div class="card">
+      <h3>Wort zum Tile hinzufügen</h3>
+      <label>Tile</label><select id="adminTileSelect"></select>
+      <label>Deutsches Wort / Ausdruck</label><input id="newGerman">
+      <label>Artikel</label><input id="newArticle" placeholder="der / die / das (optional)">
+      <label>Plural</label><input id="newPlural">
+      <label>Persische Bedeutung</label><input id="newPersian" required>
+      <label>Präteritum</label><input id="newPraeteritum">
+      <label>Perfekt</label><input id="newPerfect">
+      <label>Beispiel auf Deutsch</label><textarea id="newExampleDe"></textarea>
+      <label>Übersetzung des Beispiels</label><textarea id="newExampleFa"></textarea>
+      <button class="primary wide" onclick="createWord()">Wort speichern</button>
+    </div>
+  </section>
+</section>
+</main>
+<nav id="mainNav" class="hidden">
+  <button onclick="showSection('dashboard')">⌂<br>Startseite</button>
+  <button onclick="backToTiles()">▦<br>Tiles</button>
+  <button id="adminNav" class="hidden" onclick="showSection('adminView')">⚙<br>Admin</button>
+</nav>
+<footer>Created by somi</footer>
+
+<script>
+/*
+  Füge hier deine Supabase-Projekt-URL und den Publishable Key ein.
+  Niemals den Secret- oder service_role-Key in diese Datei einfügen.
+*/
+const SUPABASE_URL = "DEINE_PROJECT_URL";
+const SUPABASE_PUBLISHABLE_KEY = "DEIN_PUBLISHABLE_KEY";
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+let authMode = "login";
+let currentUser = null;
+let isAdmin = false;
+let tiles = [];
+let activeTile = null;
+let words = [];
+let learnedIds = new Set();
+let cardIndex = 0;
+let quizIndex = 0;
+
+function setAuthMode(mode){
+  authMode = mode;
+  document.getElementById("loginTab").classList.toggle("primary",mode==="login");
+  document.getElementById("signupTab").classList.toggle("primary",mode==="signup");
+  document.getElementById("authSubmit").textContent = mode==="login" ? "Anmelden" : "Registrieren";
+  document.getElementById("password").autocomplete = mode==="login" ? "current-password" : "new-password";
+  document.getElementById("authMessage").textContent = mode==="login" ? "Melde dich mit deinem Konto an." : "Erstelle dein persönliches Somi-Konto.";
+}
+document.getElementById("authForm").addEventListener("submit", async (event)=>{
+  event.preventDefault();
+  const email=document.getElementById("email").value.trim();
+  const password=document.getElementById("password").value;
+  const message=document.getElementById("authMessage");
+  message.textContent="Einen Moment …";
+  let result;
+  if(authMode==="signup") result=await db.auth.signUp({email,password});
+  else result=await db.auth.signInWithPassword({email,password});
+  if(result.error){message.textContent=result.error.message;return;}
+  if(authMode==="signup" && !result.data.session){
+    message.textContent="Registrierung erfolgreich. Bitte bestätige deine E-Mail-Adresse und melde dich danach an.";
+    return;
+  }
+  message.textContent="Erfolgreich!";
+  await loadApp(result.data.user);
+});
+
+async function signOut(){
+  await db.auth.signOut();
+  location.reload();
+}
+async function loadApp(user){
+  currentUser=user;
+  document.getElementById("authView").classList.add("hidden");
+  document.getElementById("appView").classList.remove("hidden");
+  document.getElementById("mainNav").classList.remove("hidden");
+  document.getElementById("accountBtn").classList.remove("hidden");
+  document.getElementById("hello").textContent="Hallo!";
+  const role=await db.from("user_roles").select("role").eq("user_id",user.id).maybeSingle();
+  isAdmin=!role.error && role.data?.role==="admin";
+  if(isAdmin) document.getElementById("adminNav").classList.remove("hidden");
+  await loadTiles();
+}
+async function loadTiles(){
+  const result=await db.from("tiles").select("*").eq("is_published",true).order("sort_order");
+  const box=document.getElementById("tilesList");
+  if(result.error){box.innerHTML='<div class="notice">Tiles konnten nicht geladen werden: '+escapeHtml(result.error.message)+'</div>';return;}
+  tiles=result.data||[];
+  box.innerHTML="";
+  if(!tiles.length){box.innerHTML='<div class="notice">Noch keine veröffentlichten Tiles vorhanden.</div>';}
+  tiles.forEach(tile=>{
+    const el=document.createElement("div");el.className="tile";
+    el.innerHTML='<h3>'+escapeHtml(tile.title)+'</h3><p class="muted">'+escapeHtml(tile.description||"")+'</p><button class="primary wide">Jetzt lernen →</button>';
+    el.querySelector("button").onclick=()=>openTile(tile);
+    box.appendChild(el);
+  });
+  const select=document.getElementById("adminTileSelect");
+  select.innerHTML=tiles.map(t=>'<option value="'+t.id+'">'+escapeHtml(t.title)+'</option>').join("");
+}
+async function openTile(tile){
+  activeTile=tile;cardIndex=0;
+  document.getElementById("dashboard").classList.add("hidden");
+  document.getElementById("studyView").classList.remove("hidden");
+  document.getElementById("activeTileTitle").textContent=tile.title;
+  document.getElementById("activeTileDescription").textContent=tile.description||"";
+  const result=await db.from("words").select("*").eq("tile_id",tile.id).order("sort_order");
+  if(result.error){alert("Wörter konnten nicht geladen werden: "+result.error.message);return;}
+  words=result.data||[];
+  const progress=await db.from("user_progress").select("word_id").eq("user_id",currentUser.id).eq("is_learned",true);
+  learnedIds=new Set((progress.data||[]).map(x=>x.word_id));
+  renderCard();renderWordList();updateTileProgress();setStudyMode("cards");
+}
+function setStudyMode(mode){
+  ["cards","list","quiz"].forEach(m=>document.getElementById(m+"Mode").classList.toggle("hidden",m!==mode));
+  if(mode==="quiz")newQuiz();
+}
+function renderCard(){
+  if(!words.length){document.getElementById("cardGerman").textContent="Noch keine Wörter in diesem Tile.";document.getElementById("cardCounter").textContent="";return;}
+  const w=words[cardIndex];
+  document.getElementById("cardGerman").textContent=(w.article?w.article+" ":"")+w.german;
+  document.getElementById("cardMeaning").textContent="Bedeutung anzeigen";
+  document.getElementById("cardCounter").textContent="Wort "+(cardIndex+1)+" von "+words.length;
+}
+function revealMeaning(){
+  if(!words.length)return;
+  const w=words[cardIndex];
+  let extra=[w.plural,w.praeteritum,w.perfect,w.example_de,w.example_fa].filter(Boolean).join(" · ");
+  document.getElementById("cardMeaning").textContent=w.persian+(extra?" | "+extra:"");
+}
+function nextCard(){if(words.length){cardIndex=(cardIndex+1)%words.length;renderCard();}}
+async function markLearned(){
+  if(!words.length)return;
+  const w=words[cardIndex];
+  const result=await db.from("user_progress").upsert(
+    {user_id:currentUser.id,word_id:w.id,is_learned:true,updated_at:new Date().toISOString()},
+    {onConflict:"user_id,word_id"}
+  );
+  if(result.error){alert("Fortschritt konnte nicht gespeichert werden: "+result.error.message);return;}
+  learnedIds.add(w.id);updateTileProgress();nextCard();
+}
+function renderWordList(){
+  const box=document.getElementById("wordsList");box.innerHTML="";
+  words.forEach(w=>{
+    const el=document.createElement("div");el.className="word";
+    el.innerHTML="<b>"+escapeHtml((w.article?w.article+" ":"")+w.german)+"</b><br>"+escapeHtml(w.persian||"")+
+      '<div class="muted">'+(learnedIds.has(w.id)?"✓ Gelernt":"Noch nicht gelernt")+"</div>";
+    box.appendChild(el);
+  });
+}
+function updateTileProgress(){
+  const done=words.filter(w=>learnedIds.has(w.id)).length;
+  const percent=words.length?Math.round(done/words.length*100):0;
+  document.getElementById("tileProgressBar").style.width=percent+"%";
+  document.getElementById("tileProgressText").textContent=done+" von "+words.length+" Wörtern gelernt";
+  renderWordList();
+}
+function newQuiz(){
+  if(!words.length){document.getElementById("quizGerman").textContent="Keine Wörter vorhanden.";return;}
+  quizIndex=Math.floor(Math.random()*words.length);
+  const current=words[quizIndex];
+  document.getElementById("quizGerman").textContent=current.german;
+  document.getElementById("quizFeedback").textContent="";
+  const options=[current.persian];
+  const pool=words.map(w=>w.persian).filter(x=>x && x!==current.persian);
+  while(options.length<Math.min(4,words.length) && pool.length){
+    const i=Math.floor(Math.random()*pool.length);options.push(pool.splice(i,1)[0]);
+  }
+  options.sort(()=>Math.random()-.5);
+  const box=document.getElementById("quizOptions");box.innerHTML="";
+  options.forEach(option=>{
+    const b=document.createElement("button");b.className="wide";b.style.margin="5px 0";b.textContent=option;
+    b.onclick=()=>{box.querySelectorAll("button").forEach(x=>x.disabled=true);document.getElementById("quizFeedback").textContent=option===current.persian?"Richtig! ✓":"Leider falsch. Richtig ist: "+current.persian;};
+    box.appendChild(b);
+  });
+}
+function backToTiles(){
+  document.getElementById("studyView").classList.add("hidden");
+  document.getElementById("dashboard").classList.remove("hidden");
+  document.getElementById("adminView").classList.add("hidden");
+}
+function showSection(id){
+  ["dashboard","studyView","adminView"].forEach(x=>document.getElementById(x).classList.toggle("hidden",x!==id));
+}
+async function createTile(){
+  if(!isAdmin){alert("Keine Admin-Berechtigung.");return;}
+  const title=document.getElementById("newTileTitle").value.trim();
+  const description=document.getElementById("newTileDescription").value.trim();
+  if(!title){alert("Bitte einen Titel eingeben.");return;}
+  const result=await db.from("tiles").insert({title,description,is_published:true,sort_order:tiles.length+1}).select().single();
+  if(result.error){alert("Tile konnte nicht erstellt werden: "+result.error.message);return;}
+  document.getElementById("newTileTitle").value="";document.getElementById("newTileDescription").value="";
+  await loadTiles();alert("Tile wurde erstellt.");
+}
+async function createWord(){
+  if(!isAdmin){alert("Keine Admin-Berechtigung.");return;}
+  const tile_id=document.getElementById("adminTileSelect").value;
+  const german=document.getElementById("newGerman").value.trim();
+  const persian=document.getElementById("newPersian").value.trim();
+  if(!tile_id||!german||!persian){alert("Bitte Tile, deutsches Wort und persische Bedeutung ausfüllen.");return;}
+  const payload={
+    tile_id,german,persian,
+    article:document.getElementById("newArticle").value.trim()||null,
+    plural:document.getElementById("newPlural").value.trim()||null,
+    praeteritum:document.getElementById("newPraeteritum").value.trim()||null,
+    perfect:document.getElementById("newPerfect").value.trim()||null,
+    example_de:document.getElementById("newExampleDe").value.trim()||null,
+    example_fa:document.getElementById("newExampleFa").value.trim()||null,
+    sort_order:0
+  };
+  const result=await db.from("words").insert(payload);
+  if(result.error){alert("Wort konnte nicht gespeichert werden: "+result.error.message);return;}
+  ["newGerman","newArticle","newPlural","newPersian","newPraeteritum","newPerfect","newExampleDe","newExampleFa"].forEach(id=>document.getElementById(id).value="");
+  alert("Wort wurde gespeichert.");
+}
+function escapeHtml(value){
+  return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+(async function init(){
+  const {data}=await db.auth.getSession();
+  if(data.session)await loadApp(data.session.user);
+  db.auth.onAuthStateChange((_event,session)=>{
+    if(session && !currentUser)loadApp(session.user);
+  });
+})();
+</script>
+</body>
+</html>
